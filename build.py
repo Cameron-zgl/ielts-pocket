@@ -24,6 +24,14 @@ for path in files:
         raise ValueError(f"Duplicate id: {key}")
     ids[name] = key
 
+def render(raw):
+    html = md.render(raw)
+    for tag in ("details", "summary"):
+        for prefix in ("", "/"):
+            html = html.replace(f"&lt;{prefix}{tag}&gt;", f"<{prefix}{tag}>")
+    return html.replace("<p><details>", "<details>").replace("</summary></p>", "</summary>").replace("<p></details></p>", "</details>").replace("&lt;br&gt;", "<br>")
+
+
 for name, key in ids.items():
     text = (source / name).read_text(encoding="utf-8-sig").strip()
     title, body = text.split("\n", 1)
@@ -32,12 +40,6 @@ for name, key in ids.items():
         target = posixpath.normpath(posixpath.join(posixpath.dirname(name), match[1]))
         return "](#" + ids[target] + ")"
     body = re.sub(r"\]\(([^)]+\.md)\)", link, body)
-    def render(raw):
-        html = md.render(raw)
-        for tag in ("details", "summary"):
-            for prefix in ("", "/"):
-                html = html.replace(f"&lt;{prefix}{tag}&gt;", f"<{prefix}{tag}>")
-        return html.replace("<p><details>", "<details>").replace("</summary></p>", "</summary>").replace("<p></details></p>", "</details>").replace("&lt;br&gt;", "<br>")
     docs[key] = [title, render(body)]
     for part in re.split(r"^## Card ", body, flags=re.M)[1:]:
         heading, content = part.split("\n", 1)
@@ -45,8 +47,66 @@ for name, key in ids.items():
         if len(cards) != 6:
             raise ValueError(heading)
         topics.append([heading.split(" — ")[-1], cards, render(content.partition("### 观点链")[2])])
-if not topics or "day01" not in docs:
-    raise ValueError("Missing learning materials")
+for index, (day, title, question, cue, skill, task, example) in enumerate(
+    json.loads((root / "weekdays.json").read_text(encoding="utf-8")), start=2
+):
+    cards = topics[index][1] + (topics[29][1][:2] if day == 39 else [])
+    vocab = "\n".join(f"- **{english}** — {chinese}" for english, chinese in cards)
+    guide = "#guide03" if day in (23, 24, 32, 38) else "#plan05"
+    docs[f"day{day:02d}"] = [f"Day {day}：{title}", render(f"""
+## 1. 话题积累｜10 分钟
+
+先读搭配，再遮住英文回忆 3 个。用其中两个回答今天的口语题，不强行塞词。
+
+{vocab}
+
+[打开本话题翻面词卡](#card-{index}-0)
+
+## 2. 口语｜12 分钟
+
+先看[口语体系 · Part 3](#plan06)第 5 节（2 分钟）。用「观点 → 原因 → 例子」，有必要再补条件。
+
+> {question}
+
+**练习提示：** {cue}
+
+只写三个关键词，录一遍再回听。以 45–60 秒为练习目标，不是考试时限；重录时只改一个问题。
+
+## 3. 写作｜15 分钟
+
+**今天要看的[写作技巧]({guide})：** {skill}
+
+{task}
+
+先花 3 分钟看技巧，8 分钟独立写，再用 4 分钟对照。今天不写全文。
+
+<details>
+<summary>写完再看：参考思路</summary>
+
+{example}
+
+</details>
+
+## 4. 复盘｜8 分钟
+
+不看原文复述 3 个搭配（3 分钟）；挑一句最含糊的话改得更具体（3 分钟）；在[复盘表](#plan08)留下一句写作或口语提醒（2 分钟）。
+
+**只有 20 分钟：** 5 分钟词卡，7 分钟做口语题并回听，8 分钟做写作微任务。
+"""), 45]
+
+long_days = (root / "long-days.md").read_text(encoding="utf-8")
+for section in re.split(r"^# ", long_days, flags=re.M)[1:]:
+    title, body = section.split("\n", 1)
+    day = int(re.match(r"Day (\d+)：", title)[1])
+    key = f"day{day:02d}"
+    if key in docs:
+        raise ValueError(f"Duplicate lesson: {key}")
+    minutes = sum(int(n) for n in re.findall(r"^## .+｜(\d+) 分钟", body, re.M))
+    docs[key] = [title, render(body), minutes]
+
+days = {key for key in docs if key.startswith("day")}
+if days != {f"day{day:02d}" for day in range(1, 41)} or len(topics) != 30:
+    raise ValueError("Expected 40 daily lessons and 30 topics")
 bundle = json.dumps([docs, topics], ensure_ascii=False)
 (root / "library.js").write_text("const [docs, topics] = " + bundle + ";\n", encoding="utf-8")
 icon = Image.new("RGB", (512,512), "#084c43")

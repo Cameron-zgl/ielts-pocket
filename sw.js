@@ -1,4 +1,4 @@
-const version = 'ielts-pocket-0544c574ae2e';
+const version = 'ielts-pocket-1389780dc1aa';
 const base = self.registration.scope;
 self.addEventListener('install', e => e.waitUntil(
   caches.open(version).then(c => c.addAll(['./','index.html','app.js','style.css','library.js','app.webmanifest','180.png','192.png','512.png']))

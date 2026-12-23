@@ -1,6 +1,6 @@
 const main = document.querySelector('main');
 const store = 'ielts-pocket:';
-const days = Object.keys(docs).filter(k => k.startsWith('day'));
+const days = Object.keys(docs).filter(k => k.startsWith('day')).sort();
 const state = JSON.parse(localStorage.getItem(store+'progress') || '{"done":[],"saved":[]}');
 const theme = document.querySelector('#theme');
 const statusBox = document.querySelector('[role=status]');
@@ -33,12 +33,14 @@ function home() {
   const t = new Date();
   const topic = (t.getDate()-1) % topics.length;
   main.innerHTML = `<section class="hero"><small>IELTS ACADEMIC　/　目标 7.0</small>
-    <p>${next ? '今日学习' : '已完成现有课程 · 回顾最近一课'}　·　45 分钟</p>
+    <p>${next ? '今日学习' : '已完成 40 天 · 回顾最后一课'}　·　${docs[key][2] ?? 45} 分钟</p>
     <h1>${docs[key][0].replace('：','<br>')}</h1>
     <a class="cta" href="#${key}">${next ? '进入学习' : '再读一次'}　→</a>
     <p>已打卡 ${count} / 40 天</p><progress value="${count}" max="40"></progress></section>
     <h2>碎片时间 <small>5 MIN</small></h2>${row(`card-${topic}-0`,topics[topic][0]+' · 6 个搭配')}
-    <h2>每日学习</h2>${rows(days)}
+    <h2>每日学习</h2>${[0, 7, 14, 21, 28, 35].map((start, week) =>
+    `<details${days.slice(start, start+7).includes(key) ? ' open' : ''}><summary>${week < 5 ? `第 ${week+1} 周` : '最后 5 天'} · Day ${start+1}–${Math.min(start+7, days.length)}</summary>${rows(days.slice(start, start+7))}</details>`
+  ).join('')}
     <h2>备考工具</h2>${rows(['plan01','plan05','plan06','plan07'])}
     <details><summary>安装到 iPhone 和离线使用</summary>用 Safari 打开，点分享 → 添加到主屏幕 → 添加。首次从桌面联网打开，等下方显示可离线阅读。新版下载后关闭全部站点窗口再打开。进度和收藏只保存在当前浏览器或桌面 App 内，清除网站数据会重置。</details>
     <p id="offline">正在检查离线状态…</p>`;
